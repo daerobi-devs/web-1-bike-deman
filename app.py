@@ -406,82 +406,55 @@ def page_bab1_data():
 
 
 # ==============================================================================
-# HALAMAN 3: VISUALISASI & KONFIGURASI OPERASIONAL
+# HALAMAN 3: PETA & POLA ARMADA
 # ==============================================================================
 def page_bab2_grafik_input():
-    st.markdown("<div class='main-title'>Visualisasi Armada & Konfigurasi Operasional</div>", unsafe_allow_html=True)
-    st.markdown("<div class='sub-title'>Pola penyewaan per jam, peta stasiun Washington D.C., serta panel simulasi input petugas lapangan.</div>", unsafe_allow_html=True)
+    st.markdown("<div class='main-title'>Peta Stasiun & Pola Pergerakan Armada</div>", unsafe_allow_html=True)
+    st.markdown("<div class='sub-title'>Tren penyewaan 24 jam, komposisi pengguna komuter vs kasual, pengaruh musim/cuaca, dan sebaran stasiun Washington D.C.</div>", unsafe_allow_html=True)
 
-    tab_g, tab_i = st.tabs(["Grafik & Peta Stasiun", "Panel Input & Editor Jadwal"])
+    hourly = df_bike.groupby("hour")[["count", "registered", "casual"]].mean()
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown("**Tren Penyewaan 24 Jam (`st.line_chart`)**")
+        st.line_chart(hourly["count"])
+    with c2:
+        st.markdown("**Komposisi Komuter vs Kasual (`st.area_chart`)**")
+        st.area_chart(hourly[["registered", "casual"]])
 
-    with tab_g:
-        hourly = df_bike.groupby("hour")[["count", "registered", "casual"]].mean()
-        c1, c2 = st.columns(2)
-        with c1:
-            st.markdown("**Tren Penyewaan 24 Jam (`st.line_chart`)**")
-            st.line_chart(hourly["count"])
-        with c2:
-            st.markdown("**Komposisi Komuter vs Kasual (`st.area_chart`)**")
-            st.area_chart(hourly[["registered", "casual"]])
-
-        c3, c4 = st.columns(2)
-        with c3:
-            st.markdown("**Rata-Rata Sewa per Musim (`st.bar_chart`)**")
-            season_df = df_bike.groupby("season")["count"].mean().rename(index=SEASON_LABELS)
-            st.bar_chart(season_df)
-        with c4:
-            st.markdown("**Peta Sebaran Stasiun (`st.map`)**")
-            stations = pd.DataFrame({
-                "lat": [38.8893, 38.9096, 38.8978, 38.9030, 38.8882],
-                "lon": [-77.0502, -77.0434, -77.0063, -77.0620, -77.0199],
-            })
-            st.map(stations, zoom=12)
-
-        st.markdown("**Visualisasi Interaktif Altair & Plotly**")
-        a_col, p_col = st.columns(2)
-        with a_col:
-            sample_a = df_bike.sample(min(400, len(df_bike)), random_state=42)
-            chart_alt = alt.Chart(sample_a).mark_circle(size=55, opacity=0.65).encode(
-                x=alt.X("temp:Q", title="Suhu (°C)"),
-                y=alt.Y("count:Q", title="Total Sewa"),
-                color=alt.Color("season:N", title="Musim"),
-                tooltip=["temp", "humidity", "count"],
-            ).interactive()
-            st.altair_chart(chart_alt, use_container_width=True)
-        with p_col:
-            fig_px = px.box(
-                df_bike.assign(Cuaca=df_bike["weather"].map(WEATHER_LABELS)),
-                x="Cuaca", y="count", color="Cuaca",
-                title="Distribusi Sewa Berdasarkan Kondisi Cuaca",
-            )
-            fig_px.update_layout(showlegend=False, height=340)
-            st.plotly_chart(fig_px, use_container_width=True)
-
-    with tab_i:
-        col_a, col_b = st.columns(2)
-        with col_a:
-            nama_op = st.text_input("1. Nama Petugas / Penguji:", "Daerobi")
-            catatan = st.text_area("2. Catatan Kondisi Lapangan:", "Jam sibuk pagi sekitar stasiun metro.")
-            kapasitas = st.number_input("3. Kapasitas Truk Rebalancing:", min_value=10, max_value=200, value=75)
-            suhu_sl = st.slider("4. Simulasi Suhu (°C):", 0.0, 42.0, 26.5)
-            tgl = st.date_input("5. Tanggal Operasional:", datetime.date(2026, 11, 25))
-            jam = st.time_input("6. Jam Inspeksi:", datetime.time(8, 0))
-        with col_b:
-            musim_rad = st.radio("7. Pilih Musim:", list(SEASON_LABELS.values()), horizontal=True)
-            cuaca_sel = st.selectbox("8. Kondisi Cuaca:", list(WEATHER_LABELS.values()))
-            zona_ms = st.multiselect("9. Zona Prioritas:", ["Union Station", "Dupont Circle", "Lincoln Memorial", "Georgetown"], default=["Union Station"])
-            setuju_cb = st.checkbox("10. Aktifkan Mode Hemat Energi Dock", value=True)
-            mode_tgl = st.toggle("11. Mode Siaga Jam Sibuk", value=True)
-            if st.button("Cek Ringkasan Input"):
-                st.success(f"Petugas {nama_op} | {tgl} {jam} | {musim_rad} | Zona: {', '.join(zona_ms)}")
-
-        st.markdown("**Tabel Editor Interaktif (`st.data_editor`)**")
-        edit_df = pd.DataFrame({
-            "Stasiun": ["Union Station", "Dupont Circle", "Lincoln Memorial"],
-            "Stok Sepeda": [25, 12, 30],
-            "Perlu Truk": [False, True, False],
+    c3, c4 = st.columns(2)
+    with c3:
+        st.markdown("**Rata-Rata Sewa per Musim (`st.bar_chart`)**")
+        season_df = df_bike.groupby("season")["count"].mean().rename(index=SEASON_LABELS)
+        st.bar_chart(season_df)
+    with c4:
+        st.markdown("**Peta Sebaran Stasiun Utama Washington D.C. (`st.map`)**")
+        stations = pd.DataFrame({
+            "Stasiun": ["Lincoln Memorial", "Dupont Circle Metro", "Union Station", "Georgetown", "Smithsonian"],
+            "Zona": ["Wisata", "Transit/Kantor", "Transit/Kantor", "Wisata", "Wisata"],
+            "lat": [38.8893, 38.9096, 38.8978, 38.9030, 38.8882],
+            "lon": [-77.0502, -77.0434, -77.0063, -77.0620, -77.0199],
         })
-        st.data_editor(edit_df, use_container_width=True)
+        st.map(stations[["lat", "lon"]], zoom=12)
+
+    st.markdown("**Analisis Hubungan Suhu & Cuaca (Altair & Plotly)**")
+    a_col, p_col = st.columns(2)
+    with a_col:
+        sample_a = df_bike.sample(min(400, len(df_bike)), random_state=42)
+        chart_alt = alt.Chart(sample_a).mark_circle(size=55, opacity=0.65).encode(
+            x=alt.X("temp:Q", title="Suhu (°C)"),
+            y=alt.Y("count:Q", title="Total Sewa"),
+            color=alt.Color("season:N", title="Musim"),
+            tooltip=["temp", "humidity", "count"],
+        ).interactive()
+        st.altair_chart(chart_alt, use_container_width=True)
+    with p_col:
+        fig_px = px.box(
+            df_bike.assign(Cuaca=df_bike["weather"].map(WEATHER_LABELS)),
+            x="Cuaca", y="count", color="Cuaca",
+            title="Distribusi Sewa Berdasarkan Kondisi Cuaca",
+        )
+        fig_px.update_layout(showlegend=False, height=340)
+        st.plotly_chart(fig_px, use_container_width=True)
 
 
 # ==============================================================================
@@ -885,7 +858,7 @@ pg = st.navigation({
     "Penerapan": [
         st.Page(page_simulasi, title="Simulasi & Prediksi", icon=":material/bolt:", url_path="simulasi"),
         st.Page(page_batch_csv, title="Prediksi Massal (CSV)", icon=":material/upload_file:", url_path="batch-csv"),
-        st.Page(page_bab2_grafik_input, title="Peta & Panel Armada", icon=":material/map:", url_path="armada"),
+        st.Page(page_bab2_grafik_input, title="Peta & Pola Armada", icon=":material/map:", url_path="armada"),
         st.Page(page_riwayat_kesimpulan, title="Riwayat DB & Kesimpulan", icon=":material/fact_check:", url_path="kesimpulan"),
     ],
 })
